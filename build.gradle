@@ -1,0 +1,60 @@
+plugins {
+    id 'application'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'com.h2database:h2:2.4.240'
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.0.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.0.3'
+}
+
+application {
+    mainClass = 'com.payflow.batch.ScholarshipDemo'
+}
+
+// 별도 PostgreSQL 인스턴스가 필요하다. 기본 test 작업은 H2만 사용한다.
+sourceSets {
+    postgresTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    postgresTestImplementation.extendsFrom testImplementation
+    postgresTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+dependencies {
+    postgresTestImplementation 'org.postgresql:postgresql:42.7.8'
+}
+
+tasks.register('postgresTest', Test) {
+    group = 'verification'
+    description = '격리한 PostgreSQL에서 여러 JVM의 지급 처리를 검증합니다.'
+    testClassesDirs = sourceSets.postgresTest.output.classesDirs
+    classpath = sourceSets.postgresTest.runtimeClasspath
+    outputs.upToDateWhen { false }
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    testLogging.showStandardStreams = true
+}
+
+tasks.register('scholarshipClose', JavaExec) {
+    group = 'application'
+    description = '48강 장학금 1억 원의 승인부터 대사와 이월까지 시연합니다.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.payflow.operations.ScholarshipClose'
+}
